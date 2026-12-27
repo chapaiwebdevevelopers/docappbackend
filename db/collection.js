@@ -1,6 +1,6 @@
 import { client } from "./mongodb.js";
 
-const db = client.db("doctorsapp");
+const db = client.db("docapps");
 
 export const usersCollection = db.collection("user");
 export const doctorSettingsCollection = db.collection("doctorsettings");
