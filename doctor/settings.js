@@ -4,7 +4,7 @@ import { ObjectId } from "mongodb";
 
 export default function createSettingsRouter(doctorSettingsCollection) {
   const router = Router();
-
+  // console.log(router)
   router.patch("/", async (req, res) => {
     const { userId, ...settings } = req.body;
 

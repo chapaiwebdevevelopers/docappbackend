@@ -217,33 +217,19 @@ app.patch("/doctor/schedule", async (req,res)=>{
     // console.log(result)
     res.send(result)
  })
-app.get("/booking", async (req, res) => {
-  const { doctorId, patientId } = req.query
-  const filter = {}
 
-  if (doctorId) {
-    if (!ObjectId.isValid(doctorId)) {
-      return res.status(400).json({ success: false, message: "Invalid doctorId" })
-    }
-    filter.doctorId = doctorId // or new ObjectId(doctorId) if stored as ObjectId
+ // check that PatientId or DoctorId exist ?
+app.get("/booking",async(req,res)=>{
+  const query = {}
+  if(req.query.patientId){
+    query.patientId = req.query.patientId
   }
-
-  if (patientId) {
-    if (!ObjectId.isValid(patientId)) {
-      return res.status(400).json({ success: false, message: "Invalid patientId" })
-    }
-    filter.patientId = patientId // or new ObjectId(patientId) if stored as ObjectId
+  if(req.query.doctorId){
+    query.doctorId = req.query.doctorId
   }
-
-  if (Object.keys(filter).length === 0) {
-    return res.status(400).json({
-      success: false,
-      message: "Provide at least doctorId or patientId",
-    })
-  }
-
-  const bookings = await BookingCollection.find(filter).toArray()
-  res.json(bookings)
+  console.log(query)
+  const appointment = await BookingCollection.find(query).toArray()
+  res.send(appointment)
 })
 
 app.get('/', (req, res) => {
