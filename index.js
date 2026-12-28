@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors'
 import createSettingsRouter from './doctor/settings.js';
+import paymentRouter from './routes/payments/index.js';
 import { connectToMongoDB } from './db/mongodb.js';
 import {
   usersCollection,
@@ -95,6 +96,7 @@ app.get("/doctors", async (req, res) => {
 
 // patch 
 app.use("/doctor/settings", createSettingsRouter(doctorSettingsCollection));
+app.use(paymentRouter);
 
 
 app.get("/doctor/settings", async (req, res) => {
@@ -211,16 +213,22 @@ app.patch("/doctor/schedule", async (req,res)=>{
 
  // Booking Related Api 
 
- app.post("/booking",async(req,res)=>{
-    const booking = req.body
-    const result = await BookingCollection.insertOne(booking)
-    // console.log(result)
+ app.post("/booking", async (req, res) => {
+ 
+    const booking = req.body;
+    const result = await BookingCollection.insertOne(booking);
+    console.log(result)
     res.send(result)
- })
+
+  
+});
 
  // check that PatientId or DoctorId exist ?
 app.get("/booking",async(req,res)=>{
   const query = {}
+  if(req.query.orderId){
+    query._id= new ObjectId(req.query.orderId)
+  }
   if(req.query.patientId){
     query.patientId = req.query.patientId
   }
@@ -229,6 +237,7 @@ app.get("/booking",async(req,res)=>{
   }
   console.log(query)
   const appointment = await BookingCollection.find(query).toArray()
+  console.log(appointment)
   res.send(appointment)
 })
 
