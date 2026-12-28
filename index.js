@@ -16,8 +16,9 @@ import { ObjectId } from 'mongodb';
 const app = express();
 const port = process.env.PORT || 5000;
 // middleware
-app.use(express.json());
 app.use(cors());
+app.use(paymentRouter);
+app.use(express.json());
 
  await connectToMongoDB()
 
@@ -96,7 +97,6 @@ app.get("/doctors", async (req, res) => {
 
 // patch 
 app.use("/doctor/settings", createSettingsRouter(doctorSettingsCollection));
-app.use(paymentRouter);
 
 
 app.get("/doctor/settings", async (req, res) => {
