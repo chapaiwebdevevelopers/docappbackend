@@ -72,7 +72,8 @@ router.post('/create-checkout-session', express.json(), async (req, res) => {
           paymentMethod: "stripe",
           stripeSessionId: session.id,
         }
-      }
+      },
+      {upsert:true}
     )
     // console.log("res",result)
 
@@ -105,7 +106,7 @@ router.post(
         {stripeSessionId:sessionId },
       )
       // console.log(booking,"booking")
-  if (!booking || boooking === null) {
+  if (!booking || booking === null) {
     console.log("Booking not found or wrong Session ID")
   return res.status(404).json({
     success: false,
@@ -119,12 +120,18 @@ router.post(
     }
 
     try {
+      const stripeSession = await stripe.checkout.sessions.retrieve(sessionId)
+      const paymentIntentId =
+        typeof stripeSession.payment_intent === "string"
+          ? stripeSession.payment_intent
+          : stripeSession.payment_intent?.id ?? null
       const result = await BookingCollection.updateOne(
         { _id: new ObjectId(booking._id) },
         {
           $set: {
+            status:"pending",
             paymentStatus: "paid",
-            stripePaymentIntentId: sessionId,
+            stripePaymentIntentId: paymentIntentId,
             paidAt: new Date(),
           }
         }
@@ -139,6 +146,10 @@ router.post(
       bookingId: booking._id,
       patientId: booking.patientId,
       doctorId: booking.doctorId,
+      amount: booking.totalAmount,
+      paymentIntentId,
+      status: "paid",
+      currency: "bdt",
       paidAt: new Date(),
     }
   },
