@@ -1,5 +1,5 @@
 import express, { Router } from "express"
-import { BookingCollection } from "../../db/collection.js"
+import { BookingCollection, PaymentCollection } from "../../db/collection.js"
 import { stripe } from "../../db/stripe.js"
 import { ObjectId } from "mongodb"
 
@@ -8,7 +8,7 @@ const router = Router()
 router.post('/create-checkout-session', express.json(), async (req, res) => {
   try {
     const payload = req.body
-    console.log(payload)
+    // console.log(payload)
     if (!ObjectId.isValid(payload._id)) {
       return res.status(400).json({
         error: "Invalid Booking ID"
@@ -18,7 +18,7 @@ router.post('/create-checkout-session', express.json(), async (req, res) => {
     const service = await BookingCollection.findOne({
       _id: new ObjectId(payload._id)
     })
-
+    // console.log(service)
     if (!service) {
       // console.log("service")
       return res.status(404).json({
@@ -93,58 +93,62 @@ router.post('/create-checkout-session', express.json(), async (req, res) => {
 
 router.post(
   "/stripe/webhook",
-  express.raw({ type: "application/json" }),
+  express.json(),
   async (req, res) => {
-    const signature = req.headers["stripe-signature"]
-
-    if (!signature) {
+    console.log(req.body,"reqbody")
+    const sessionId= req.body.sessionId
+    if (!sessionId) {
       return res.status(400).json({ error: "Missing Stripe signature" })
     }
 
-    let event
-
-    try {
-      event = stripe.webhooks.constructEvent(
-        req.body,
-        signature,
-        process.env.STRIPE_WEBHOOK_SECRET
+    const booking = await BookingCollection.findOne(
+        {stripeSessionId:sessionId },
       )
-    } catch (error) {
-      console.error("Invalid Stripe webhook signature:", error)
-      return res.status(400).json({ error: "Invalid Stripe webhook signature" })
-    }
-
-    if (event.type !== "checkout.session.completed") {
-      return res.json({ received: true })
-    }
-
-    const session = event.data.object
-
-    if (session.payment_status !== "paid") {
-      return res.json({ received: true })
-    }
-
-    const bookingId = session.metadata?.bookingId
-
-    if (!bookingId || !ObjectId.isValid(bookingId)) {
-      console.error("Stripe webhook has an invalid bookingId:", bookingId)
+      // console.log(booking,"booking")
+  if (!booking || boooking === null) {
+    console.log("Booking not found or wrong Session ID")
+  return res.status(404).json({
+    success: false,
+    message: "Booking not found or wrong Session ID"
+  });
+}
+      
+    if (!booking._id || !ObjectId.isValid(booking._id)) {
+      console.error("Stripe webhook has an invalid bookingId:", booking._id)
       return res.status(400).json({ error: "Invalid bookingId" })
     }
 
     try {
       const result = await BookingCollection.updateOne(
-        { _id: new ObjectId(bookingId) },
+        { _id: new ObjectId(booking._id) },
         {
           $set: {
             paymentStatus: "paid",
-            stripePaymentIntentId: session.payment_intent,
+            stripePaymentIntentId: sessionId,
             paidAt: new Date(),
           }
         }
       )
-
+      // console.log("isUpdate ?",result)
+      // Using upsert to prevent duplicate data when frontend refresh
+      const paymentinfo = await PaymentCollection.updateOne(
+  { transactionId: sessionId },
+  {
+    $set: {
+      transactionId: sessionId,
+      bookingId: booking._id,
+      patientId: booking.patientId,
+      doctorId: booking.doctorId,
+      paidAt: new Date(),
+    }
+  },
+  {
+    upsert: true
+  }
+);
+      // console.log(paymentinfo,"paymentinfo")
       if (result.matchedCount === 0) {
-        console.error("Stripe webhook booking not found:", bookingId)
+        console.error("Stripe webhook booking not found:",booking._id)
         return res.status(404).json({ error: "Booking not found" })
       }
 
