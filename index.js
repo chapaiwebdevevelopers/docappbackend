@@ -236,9 +236,9 @@ app.get("/booking",async(req,res)=>{
   if(req.query.doctorId){
     query.doctorId = req.query.doctorId
   }
-  // console.log(query)
+  console.log(query)
   const appointment = await BookingCollection.find(query).toArray()
-  // console.log(appointment)
+  console.log(appointment)
   res.send(appointment)
 })
 // Here I will implement later for Refund option
@@ -282,13 +282,32 @@ app.patch("/cancelappoinment", async (req, res) => {
     return res.status(500).json({ error: "Failed to cancel appointment" })
   }
 })
+app.patch("/booking/update-status",async(req,res)=>{
+  const {appointmentId,status} = req.query
+  const id = new ObjectId(appointmentId)
+    const result = await BookingCollection.updateOne(
+      {_id:id},
+      {$set:{
+        status:status
+      }}
+    )
+    console.log(result)
+    res.send(result)
+  
+})
 
 app.get("/payments",async(req,res)=>{
   try {
-    const { patientId } = req.query
+    
     const query = {}
     if (patientId) {
-      query.patientId = patientId
+      query.patientId = req.query.patientId
+    }
+    if (doctorId) {
+      query.doctorId = req.query.doctorId
+    }
+    if (adminId) {
+      query.adminId = req.query.adminId
     }
 
     const paymentRecords = await PaymentCollection.find(query)
@@ -339,6 +358,8 @@ app.get("/payments",async(req,res)=>{
   }
 })
 
+
+// 
 app.get("/payments/:paymentId/invoice", async (req, res) => {
   try {
     const { paymentId } = req.params
