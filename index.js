@@ -197,7 +197,14 @@ app.patch("/doctor/schedule", async (req,res)=>{
 
 
  app.get("/users",async(req,res)=>{
-    const result = await usersCollection.find().toArray()
+    const query = {}
+    if(req.query.role === "doctor"){
+      query.role = req.query.role
+    }
+    if(req.query.role === "patient"){
+      query.role = req.query.role
+    }
+    const result = await usersCollection.find(query).toArray()
     res.send(result)
  })
   app.patch("/users",async(req,res)=>{
@@ -211,7 +218,24 @@ app.patch("/doctor/schedule", async (req,res)=>{
     )
     res.send(result)
  })
+app.patch("/verifydoctor",async(req,res)=>{
+  const {doctorId,verificationStatus}=req.query
+  if(!doctorId || !verificationStatus){
+    return res.status(400).json({
+      error:"missing DoctorId or UpdateStatus"
+    })
+  }
+  console.log({doctorId,verificationStatus})
+  const query ={}
+  const result = await usersCollection.updateOne(
+    { _id:new ObjectId(doctorId) },
+    { $set: { verificationStatus } },
+    { upsert: true }
+    
+  )
+  res.send(result)
 
+})
 
  // Booking Related Api 
 
