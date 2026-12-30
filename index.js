@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors'
 import createSettingsRouter from './doctor/settings.js';
 import paymentRouter from './routes/payments/index.js';
+import { verifyToken } from './middleware/verifyToken.js';
 import { connectToMongoDB } from './db/mongodb.js';
 import {
   usersCollection,
@@ -23,8 +24,10 @@ app.use(paymentRouter);
 app.use(express.json());
 
  await connectToMongoDB()
-
-// Doctor API
+/**
+ * Doctor API  Public API
+ * 
+ */
 app.get("/doctors", async (req, res) => {
   const { search, specialty, availability, sort } = req.query;
   const query = { role: "doctor" };
@@ -98,9 +101,12 @@ app.get("/doctors", async (req, res) => {
 })
 
 // patch 
-app.use("/doctor/settings", createSettingsRouter(doctorSettingsCollection));
+app.use("/doctor/settings",verifyToken, createSettingsRouter(doctorSettingsCollection));
 
-
+/**
+ *   Public API
+ * 
+ */
 app.get("/doctor/settings", async (req, res) => {
   const { userId } = req.query;
 
@@ -155,6 +161,10 @@ app.get("/doctor/settings", async (req, res) => {
   });
 })
 
+/**
+ *   Public API
+ * 
+ */
 app.get("/doctor/schedule", async (req, res) => {
   const { userId } = req.query;
 
@@ -183,7 +193,7 @@ app.get("/doctor/schedule", async (req, res) => {
 });
 
 // isUserId,verifyRole:doctor
-app.patch("/doctor/schedule", async (req,res)=>{  
+app.patch("/doctor/schedule",verifyToken, async (req,res)=>{  
   const {userId,...data}=req.body
   // console.log(userId,data)
   const result = await doctorScheduleCollection.updateOne(
@@ -196,7 +206,7 @@ app.patch("/doctor/schedule", async (req,res)=>{
 })
 
 
- app.get("/users",async(req,res)=>{
+ app.get("/users",verifyToken,async(req,res)=>{
     const query = {}
     if(req.query.role === "doctor"){
       query.role = req.query.role
@@ -207,7 +217,7 @@ app.patch("/doctor/schedule", async (req,res)=>{
     const result = await usersCollection.find(query).toArray()
     res.send(result)
  })
-  app.patch("/users",async(req,res)=>{
+  app.patch("/users",verifyToken,async(req,res)=>{
     //email destruct because it's not changeable that's why remove before sending to to database
     const {userId,email,...profile}  = req.body
     // console.log(userId)
@@ -218,14 +228,14 @@ app.patch("/doctor/schedule", async (req,res)=>{
     )
     res.send(result)
  })
-app.patch("/verifydoctor",async(req,res)=>{
+app.patch("/verifydoctor",verifyToken,async(req,res)=>{
   const {doctorId,verificationStatus}=req.query
   if(!doctorId || !verificationStatus){
     return res.status(400).json({
       error:"missing DoctorId or UpdateStatus"
     })
   }
-  console.log({doctorId,verificationStatus})
+  // console.log({doctorId,verificationStatus})
   const query ={}
   const result = await usersCollection.updateOne(
     { _id:new ObjectId(doctorId) },
@@ -239,7 +249,7 @@ app.patch("/verifydoctor",async(req,res)=>{
 
  // Booking Related Api 
 
- app.post("/booking", async (req, res) => {
+ app.post("/booking",verifyToken, async (req, res) => {
  
     const booking = req.body;
     const result = await BookingCollection.insertOne(booking);
@@ -250,7 +260,7 @@ app.patch("/verifydoctor",async(req,res)=>{
 });
 
  // check that PatientId or DoctorId exist ?
-app.get("/booking",async(req,res)=>{
+app.get("/booking",verifyToken,async(req,res)=>{
   const query = {}
   if(req.query.orderId){
     query._id= new ObjectId(req.query.orderId)
@@ -261,13 +271,13 @@ app.get("/booking",async(req,res)=>{
   if(req.query.doctorId){
     query.doctorId = req.query.doctorId
   }
-  console.log(query)
+  // console.log(query)
   const appointment = await BookingCollection.find(query).toArray()
-  console.log(appointment)
+  // console.log(appointment)
   res.send(appointment)
 })
 // Here I will implement later for Refund option
-app.patch("/cancelappoinment", async (req, res) => {
+app.patch("/cancelappoinment",verifyToken, async (req, res) => {
   try {
     const { appointmentId } = req.query
     if (typeof appointmentId !== "string" || !ObjectId.isValid(appointmentId)) {
@@ -307,7 +317,7 @@ app.patch("/cancelappoinment", async (req, res) => {
     return res.status(500).json({ error: "Failed to cancel appointment" })
   }
 })
-app.patch("/booking/update-status",async(req,res)=>{
+app.patch("/booking/update-status",verifyToken,async(req,res)=>{
   const {appointmentId,status} = req.query
   const id = new ObjectId(appointmentId)
     const result = await BookingCollection.updateOne(
@@ -316,12 +326,12 @@ app.patch("/booking/update-status",async(req,res)=>{
         status:status
       }}
     )
-    console.log(result)
+    // console.log(result)
     res.send(result)
   
 })
 
-app.get("/payments",async(req,res)=>{
+app.get("/payments",verifyToken,async(req,res)=>{
   const {patientId,doctorId,adminId} = req.query
   console.log({patientId,doctorId,adminId})
   try {
@@ -339,7 +349,7 @@ app.get("/payments",async(req,res)=>{
       }
       query={}
     }
-
+    // console.log(query)
     const paymentRecords = await PaymentCollection.find(query)
     // console.log(paymentRecords)
       .sort({ paidAt: -1 })
@@ -381,8 +391,9 @@ app.get("/payments",async(req,res)=>{
         }
       })
     )
+    // console.log(result)
 
-    return res.json(result)
+     res.send(result)
   } catch (error) {
     console.error("Failed to load payment history:", error)
     return res.status(500).json({ error: "Failed to load payment history" })
@@ -390,9 +401,9 @@ app.get("/payments",async(req,res)=>{
 })
 
 // give payment details for Admin Role
-app.get("/payments/admin", async(req,res)=>{
+app.get("/payments/admin",verifyToken, async(req,res)=>{
   const {adminId}= req.query
-  console.log(adminId)
+  // console.log(adminId)
   if (!adminId){
     return res.status(400).json({ error: "Admin ID is required" })
   }
@@ -402,14 +413,14 @@ app.get("/payments/admin", async(req,res)=>{
   }
 
   const payments = await PaymentCollection.find().toArray()
-  console.log(payments)
+  // console.log(payments)
   res.send(payments)
 
 })
 
 
 // 
-app.get("/payments/:paymentId/invoice", async (req, res) => {
+app.get("/payments/:paymentId/invoice", verifyToken,async (req, res) => {
   try {
     const { paymentId } = req.params
     const { patientId } = req.query
@@ -568,7 +579,7 @@ app.get("/payments/:paymentId/invoice", async (req, res) => {
 
 
 
-app.post("/prescriptions",async(req,res)=>{
+app.post("/prescriptions",verifyToken,async(req,res)=>{
   const prescription = req.body
   // console.log(prescription)
   const prescriptionFields = { ...prescription }

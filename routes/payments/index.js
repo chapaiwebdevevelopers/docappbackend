@@ -2,10 +2,11 @@ import express, { Router } from "express"
 import { BookingCollection, PaymentCollection } from "../../db/collection.js"
 import { stripe } from "../../db/stripe.js"
 import { ObjectId } from "mongodb"
+import { verifyToken } from "../../middleware/verifyToken.js"
 
 const router = Router()
 
-router.post('/create-checkout-session', express.json(), async (req, res) => {
+router.post('/create-checkout-session',verifyToken, express.json(), async (req, res) => {
   try {
     const payload = req.body
     // console.log(payload)
@@ -96,7 +97,7 @@ router.post(
   "/stripe/webhook",
   express.json(),
   async (req, res) => {
-    console.log(req.body,"reqbody")
+    // console.log(req.body,"reqbody")
     const sessionId= req.body.sessionId
     if (!sessionId) {
       return res.status(400).json({ error: "Missing Stripe signature" })
