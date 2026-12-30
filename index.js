@@ -8,7 +8,8 @@ import {
   doctorSettingsCollection,
   doctorScheduleCollection,
   BookingCollection,
-  PaymentCollection
+  PaymentCollection,
+  PrescriptionCollection
 } from './db/collection.js';
 
 import 'dotenv/config'
@@ -516,6 +517,30 @@ app.get("/payments/:paymentId/invoice", async (req, res) => {
     return res.status(500).json({ error: "Failed to load payment invoice" })
   }
 })
+
+
+
+app.post("/prescriptions",async(req,res)=>{
+  const prescription = req.body
+  // console.log(prescription)
+  const prescriptionFields = { ...prescription }
+  delete prescriptionFields.updateCount
+  const result = await PrescriptionCollection.updateOne(
+    {appointment:prescription.appointmentId},
+    {$set:{
+      ...prescriptionFields,
+      updatedAt:new Date()
+      
+    },
+    $inc: { updateCount: 1 }},
+    {upsert:true},
+
+  )
+  res.send(result)
+})
+
+
+
 app.get('/', (req, res) => {
   res.send('Doctors App Server Running');
 });

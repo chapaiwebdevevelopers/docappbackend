@@ -7,3 +7,4 @@ export const doctorSettingsCollection = db.collection("doctorsettings");
 export const doctorScheduleCollection = db.collection("doctorschedule");
 export const BookingCollection = db.collection("appointment");
 export const PaymentCollection = db.collection("payment");
+export const PrescriptionCollection = db.collection("prescription");
