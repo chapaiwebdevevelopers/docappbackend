@@ -322,8 +322,9 @@ app.patch("/booking/update-status",async(req,res)=>{
 })
 
 app.get("/payments",async(req,res)=>{
+  const {patientId,doctorId,adminId} = req.query
+  console.log({patientId,doctorId,adminId})
   try {
-    
     const query = {}
     if (patientId) {
       query.patientId = req.query.patientId
@@ -332,10 +333,15 @@ app.get("/payments",async(req,res)=>{
       query.doctorId = req.query.doctorId
     }
     if (adminId) {
-      query.adminId = req.query.adminId
+      isAdmin = await usersCollection.findOne({ _id: new ObjectId(adminId), role: "admin" })
+      if (!isAdmin) {
+        return res.status(403).json({ error: "Access denied. Admin role required." })
+      }
+      query={}
     }
 
     const paymentRecords = await PaymentCollection.find(query)
+    // console.log(paymentRecords)
       .sort({ paidAt: -1 })
       .toArray()
     const result = await Promise.all(
@@ -381,6 +387,24 @@ app.get("/payments",async(req,res)=>{
     console.error("Failed to load payment history:", error)
     return res.status(500).json({ error: "Failed to load payment history" })
   }
+})
+
+// give payment details for Admin Role
+app.get("/payments/admin", async(req,res)=>{
+  const {adminId}= req.query
+  console.log(adminId)
+  if (!adminId){
+    return res.status(400).json({ error: "Admin ID is required" })
+  }
+  const isAdmin = await usersCollection.findOne({ _id: new ObjectId(adminId), role: "admin" })
+  if (!isAdmin) {
+    return res.status(403).json({ error: "Access denied. Admin role required." })
+  }
+
+  const payments = await PaymentCollection.find().toArray()
+  console.log(payments)
+  res.send(payments)
+
 })
 
 
