@@ -14,7 +14,13 @@ import {
   chatbotCollection
 } from './db/collection.js';
 import chatbotRouter from './module/chatbot/chat.js';
-import { getDoctors } from './module/doctor/doctors.js';
+import {
+  getDoctorApiContext,
+  getDoctorById,
+  getDoctorSchedule,
+  getDoctorSettings,
+  getDoctors
+} from './module/doctor/doctors.js';
 import 'dotenv/config'
 import { ObjectId } from 'mongodb';
 
@@ -37,6 +43,20 @@ app.get("/doctors", async (req, res) => {
   res.send(result);
 })
 
+app.get("/doctors/:doctorId", async (req, res) => {
+  const { doctorId } = req.params;
+  if (!ObjectId.isValid(doctorId)) {
+    return res.status(400).json({ success: false, message: "Invalid doctorId" });
+  }
+
+  const doctor = await getDoctorById(usersCollection, doctorId);
+  if (!doctor) {
+    return res.status(404).json({ success: false, message: "Doctor not found" });
+  }
+
+  return res.json(doctor);
+});
+
 // patch 
 app.use("/doctor/settings",verifyToken, createSettingsRouter(doctorSettingsCollection));
 
@@ -54,7 +74,6 @@ app.get("/doctor/settings", async (req, res) => {
     });
   }
 
-  const objectId = new ObjectId(userId);
   const publicProfileProjection = {
     name: 1,
     image: 1,
@@ -74,15 +93,10 @@ app.get("/doctor/settings", async (req, res) => {
 
   const [profile, settings] = await Promise.all([
     usersCollection.findOne(
-      { _id: objectId, role: "doctor" },
+      { _id: new ObjectId(userId), role: "doctor" },
       { projection: publicProfileProjection }
     ),
-    doctorSettingsCollection.findOne({
-      $or: [
-        { userId: objectId },
-        { userId }
-      ]
-    })
+    getDoctorSettings(doctorSettingsCollection, userId)
   ]);
 
   if (!profile) {
@@ -112,12 +126,7 @@ app.get("/doctor/schedule", async (req, res) => {
     });
   }
 
-  const schedule = await doctorScheduleCollection.findOne({
-    $or: [
-      { userId: new ObjectId(userId) },
-      { userId }
-    ]
-  });
+  const schedule = await getDoctorSchedule(doctorScheduleCollection, userId);
 
   if (!schedule) {
     return res.status(404).json({

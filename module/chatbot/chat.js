@@ -1,7 +1,12 @@
 import { Router } from "express";
 import { GoogleGenAI } from "@google/genai";
-import { chatbotCollection, usersCollection } from "../../db/collection.js";
-import { getDoctors } from "../doctor/doctors.js";
+import {
+  chatbotCollection,
+  doctorScheduleCollection,
+  doctorSettingsCollection,
+  usersCollection,
+} from "../../db/collection.js";
+import { getDoctorApiContext } from "../doctor/doctors.js";
 import "dotenv/config";
 
 const router = Router();
@@ -51,36 +56,21 @@ router.post("/", async (req, res) => {
   }
 
   let history;
-  let doctors;
+  let doctorContext;
   try {
     const [chat, doctorList] = await Promise.all([
       chatbotCollection.findOne(
         { userId: req.user._id },
         { projection: { messages: 1 } }
       ),
-      getDoctors(
+      getDoctorApiContext(
         usersCollection,
-        {},
-        {
-          projection: {
-            _id: 0,
-            name: 1,
-            intro: 1,
-            degrees: 1,
-            experienceYears: 1,
-            qualifications: 1,
-            speciality: 1,
-            subSpeciality: 1,
-            verificationStatus: 1,
-            tags: 1,
-            availability: 1,
-          },
-          limit: 20,
-        }
+        doctorSettingsCollection,
+        doctorScheduleCollection
       ),
     ]);
     history = (chat?.messages ?? []).slice(-maxHistoryLength);
-    doctors = doctorList;
+    doctorContext = doctorList;
   } catch (error) {
     console.error(
       "Failed to load chatbot context:",
@@ -103,10 +93,11 @@ router.post("/", async (req, res) => {
               text: [
                 "You are the doctor-finding assistant for this platform.",
                 "Use general knowledge for general questions, but only use the supplied directory for platform doctor facts.",
-                "Do not invent doctors, specialties, credentials, or availability.",
-                "If the directory does not contain a suitable doctor, say so and ask what specialty or other detail would help.",
-                "The platform doctor directory data is:",
-                JSON.stringify(doctors),
+                "Use the supplied doctor profiles, settings, and schedules to answer platform questions.",
+                "Do not invent doctors, specialties, credentials, fees, or appointment times.",
+                "If the directory does not contain a suitable doctor or requested detail, say so and ask a follow-up question.",
+                "The platform doctor data is:",
+                JSON.stringify(doctorContext),
               ].join("\n\n"),
             },
           ],
