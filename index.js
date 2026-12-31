@@ -57,9 +57,6 @@ app.get("/doctors/:doctorId", async (req, res) => {
   return res.json(doctor);
 });
 
-// patch 
-app.use("/doctor/settings",verifyToken, createSettingsRouter(doctorSettingsCollection));
-
 /**
  *   Public API
  * 
@@ -106,11 +103,43 @@ app.get("/doctor/settings", async (req, res) => {
     });
   }
 
+  const publicSettings = settings
+    ? {
+        defaultDurationMinutes: settings.defaultDurationMinutes,
+        followUpDurationMinutes: settings.followUpDurationMinutes,
+        followUpEligibilityDays: settings.followUpEligibilityDays,
+        followUpInstructions: settings.followUpInstructions,
+        bufferBeforeMinutes: settings.bufferBeforeMinutes,
+        bufferAfterMinutes: settings.bufferAfterMinutes,
+        consultationMode: settings.consultationMode,
+        onlinePrice: settings.onlinePrice,
+        onlineFollowUpPrice: settings.onlineFollowUpPrice,
+        hospitals: Array.isArray(settings.hospitals)
+          ? settings.hospitals
+              .filter((hospital) => hospital && typeof hospital === "object")
+              .map((hospital) => ({
+                id: hospital.id,
+                name: hospital.name,
+                location: hospital.location,
+                chamber: hospital.chamber,
+                price: hospital.price,
+                followUpPrice: hospital.followUpPrice,
+              }))
+          : [],
+        maxAdvanceDays: settings.maxAdvanceDays,
+        allowOnlineBooking: settings.allowOnlineBooking,
+        bookingInstructions: settings.bookingInstructions,
+      }
+    : null;
+
   res.json({
     profile,
-    settings
+    settings: publicSettings
   });
 })
+
+// Keep protected settings writes behind authentication without blocking the public read above.
+app.use("/doctor/settings", verifyToken, createSettingsRouter(doctorSettingsCollection));
 
 /**
  *   Public API

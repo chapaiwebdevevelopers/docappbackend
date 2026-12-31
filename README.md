@@ -1,5 +1,9 @@
 # docappbackend
 
+## Public doctor booking details
+
+`GET /doctor/settings?userId=<doctorId>` returns the doctor's public profile and booking details, including visit duration, hospitals, locations, consultation fees, consultation mode, and patient-facing instructions. Private booking restrictions and other internal settings are not included. Updates through `PATCH /doctor/settings` still require authentication.
+
 ## Gemini chatbot
 
 Configure the backend environment (do not expose the API key in frontend code):
