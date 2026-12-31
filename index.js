@@ -1,6 +1,6 @@
 import express from 'express';
 import cors from 'cors'
-import createSettingsRouter from './doctor/settings.js';
+import createSettingsRouter from './module/doctor/settings.js';
 import paymentRouter from './routes/payments/index.js';
 import { verifyToken } from './middleware/verifyToken.js';
 import { connectToMongoDB } from './db/mongodb.js';
@@ -12,7 +12,7 @@ import {
   PaymentCollection,
   PrescriptionCollection
 } from './db/collection.js';
-
+import chatbotRouter from './module/chatbot/chat.js';
 import 'dotenv/config'
 import { ObjectId } from 'mongodb';
 
@@ -22,6 +22,7 @@ const port = process.env.PORT || 5000;
 app.use(cors());
 app.use(paymentRouter);
 app.use(express.json());
+app.use('/chatbot', verifyToken, chatbotRouter);
 
  await connectToMongoDB()
 /**
