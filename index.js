@@ -10,9 +10,11 @@ import {
   doctorScheduleCollection,
   BookingCollection,
   PaymentCollection,
-  PrescriptionCollection
+  PrescriptionCollection,
+  chatbotCollection
 } from './db/collection.js';
 import chatbotRouter from './module/chatbot/chat.js';
+import { getDoctors } from './module/doctor/doctors.js';
 import 'dotenv/config'
 import { ObjectId } from 'mongodb';
 
@@ -25,79 +27,13 @@ app.use(express.json());
 app.use('/chatbot', verifyToken, chatbotRouter);
 
  await connectToMongoDB()
+await chatbotCollection.createIndex({ userId: 1 }, { unique: true });
 /**
  * Doctor API  Public API
  * 
  */
 app.get("/doctors", async (req, res) => {
-  const { search, specialty, availability, sort } = req.query;
-  const query = { role: "doctor" };
-  const doctorProjection = {
-    name: 1,
-    intro:1,
-    emailVerified: 1,
-    image: 1,
-    role: 1,
-    achievements: 1,
-    bmdcCertificate: 1,
-    bmdcRegistration: 1,
-    degreeCertificates: 1,
-    degrees: 1,
-    experienceYears: 1,
-    experiences: 1,
-    gender: 1,
-    identityDocument: 1,
-    profileVisibility: 1,
-    qualifications: 1,
-    speciality: 1,
-    subSpeciality: 1,
-    verificationStatus: 1,
-    tags: 1
-  };
-
-  if (search) {
-    const searchableFields = [
-      "name",
-      "image",
-      "achievements",
-      "bmdcCertificate",
-      "bmdcRegistration",
-      "degreeCertificates",
-      "degrees",
-      "experienceYears",
-      "experiences",
-      "gender",
-      "identityDocument",
-      "profileVisibility",
-      "qualifications",
-      "speciality",
-      "subSpeciality",
-      "verificationStatus",
-      "tags"
-    ];
-
-    query.$or = searchableFields.map((field) => ({
-      [field]: { $regex: search, $options: "i" }
-    }));
-  }
-
-  if (specialty) {
-    query.speciality = specialty;
-  }
-
-  if (availability) {
-    query.availability = availability;
-  }
-
-  const sortOptions = sort === "most_reviews"
-    ? { reviewCount: -1 }
-    : {};
-
-  const result = await usersCollection
-    .find(query, { projection: doctorProjection })
-    .sort(sortOptions)
-    .toArray();
-
+  const result = await getDoctors(usersCollection, req.query);
   res.send(result);
 })
 
